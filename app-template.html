@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--ink:#e8ecf4;--dim:#9aa4b8;--accent:#5b8cff;--good:#3fbf7f;--bad:#e2564f;--warn:#e8b23a}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:20px 24px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+  h1{font-size:20px;margin:0}
+  .sub{color:var(--dim);font-size:13px}
+  main{max-width:820px;margin:0 auto;padding:24px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:#1e2430;color:var(--ink);cursor:pointer}
+  button:hover{border-color:#3a4256}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#0b1020;font-weight:600}
+  button.ghost{background:transparent}
+  .opt{display:block;width:100%;text-align:left;margin:8px 0}
+  .opt.right{border-color:var(--good);background:rgba(63,191,127,.12)}
+  .opt.wrong{border-color:var(--bad);background:rgba(226,86,79,.12)}
+  .bar{height:6px;background:#202634;border-radius:99px;overflow:hidden;margin-top:10px}
+  .bar > i{display:block;height:100%;background:var(--accent);width:0}
+  .stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .stat:last-child{border-bottom:0}
+  .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:#202634;color:var(--dim)}
+  .muted{color:var(--dim);font-size:13px}
+  .big{font-size:28px;font-weight:700}
+  .timer{font-variant-numeric:tabular-nums;color:var(--warn);font-weight:600}
+  footer{padding:18px 24px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>__TITLE__</h1>
+  <span class="sub">__SUBTITLE__</span>
+</header>
+
+<main>
+  <div class="panel" id="home">
+    <div class="row" style="justify-content:space-between">
+      <div><div class="big" id="streak">0</div><div class="muted">day streak</div></div>
+      <div><div class="big" id="answered">0</div><div class="muted">questions drilled</div></div>
+      <div><div class="big" id="sessions">0</div><div class="muted">sprints done</div></div>
+    </div>
+    <div style="margin-top:18px" class="row">
+      <button class="primary" id="start">Start a __MINUTES__ minute sprint</button>
+      <button class="ghost" id="reset">Reset history</button>
+    </div>
+    <p class="muted" id="plan" style="margin-top:14px"></p>
+  </div>
+
+  <div class="panel" id="drill" hidden>
+    <div class="row" style="justify-content:space-between">
+      <span class="pill" id="section"></span>
+      <span class="timer" id="clock"></span>
+    </div>
+    <div class="bar"><i id="progress"></i></div>
+    <p id="stem" style="font-size:18px;margin:18px 0 6px"></p>
+    <div id="options"></div>
+    <p class="muted" id="feedback" style="min-height:22px"></p>
+  </div>
+
+  <div class="panel" id="done" hidden>
+    <div class="big" id="score"></div>
+    <div class="muted" id="scoreline"></div>
+    <div id="breakdown" style="margin-top:16px"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="again">Another sprint</button>
+      <button class="ghost" id="home2">Back</button>
+    </div>
+  </div>
+</main>
+
+<footer>__FOOTER__</footer>
+
+<script>
+const SPEC = __SPEC__;
+const BANK = SPEC.questions;
+const SECTIONS = SPEC.sections;
+const KEY = "sprintkit:" + SPEC.title.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+const DURATION = __MINUTES__ * 60;
+
+const store = {
+  read(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {} }catch(e){ return {} } },
+  write(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)) }catch(e){} }
+};
+
+let state = null, timer = null;
+const $ = id => document.getElementById(id);
+
+function loadStats(){
+  const d = store.read();
+  $("streak").textContent = d.streak || 0;
+  $("answered").textContent = d.answered || 0;
+  $("sessions").textContent = d.sessions || 0;
+  $("plan").textContent = d.plan || "Sprints lean on whichever section has the lowest accuracy so far.";
+}
+
+function weakOrder(){
+  const acc = store.read().acc || {};
+  return SECTIONS.slice().sort((a,b)=>{
+    const av = acc[a] === undefined ? 0.5 : acc[a];
+    const bv = acc[b] === undefined ? 0.5 : acc[b];
+    return av - bv;
+  });
+}
+
+function pickQuestions(n){
+  const order = weakOrder();
+  const weight = {};
+  order.forEach((s,i)=> weight[s] = order.length - i);
+  const pool = [];
+  SECTIONS.forEach(s=>{
+    const items = BANK.filter(q=>q.s===s).sort(()=>Math.random()-0.5);
+    for(let k=0;k<weight[s];k++) if(items[k]) pool.push(items[k]);
+  });
+  return pool.sort(()=>Math.random()-0.5).slice(0,n);
+}
+
+function startSprint(){
+  state = { qs: pickQuestions(40), i:0, right:0, total:0, left:DURATION, acc:{} };
+  $("home").hidden = true; $("done").hidden = true; $("drill").hidden = false;
+  renderQuestion();
+  clearInterval(timer);
+  timer = setInterval(tick, 1000);
+}
+
+function tick(){
+  state.left--;
+  const m = String(Math.floor(Math.max(state.left,0)/60)).padStart(2,"0");
+  const s = String(Math.max(state.left,0)%60).padStart(2,"0");
+  $("clock").textContent = m+":"+s;
+  if(state.left <= 0) endSprint();
+}
+
+function renderQuestion(){
+  const q = state.qs[state.i];
+  if(!q){ endSprint(); return; }
+  $("section").textContent = q.s;
+  $("stem").textContent = q.q;
+  $("feedback").textContent = "";
+  $("progress").style.width = Math.round((state.i/state.qs.length)*100)+"%";
+  const box = $("options"); box.innerHTML = "";
+  q.o.forEach((text, idx)=>{
+    const b = document.createElement("button");
+    b.className = "opt"; b.textContent = text;
+    b.onclick = ()=> answer(idx);
+    box.appendChild(b);
+  });
+}
+
+function answer(idx){
+  const q = state.qs[state.i];
+  const correct = idx === q.a;
+  state.total++;
+  state.acc[q.s] = state.acc[q.s] || {r:0,t:0};
+  state.acc[q.s].t++;
+  if(correct){ state.right++; state.acc[q.s].r++; }
+  [...$("options").children].forEach((b,i)=>{
+    b.disabled = true;
+    if(i === q.a) b.classList.add("right");
+    if(i === idx && !correct) b.classList.add("wrong");
+  });
+  $("feedback").textContent = correct ? "Correct." : "Not quite. Answer marked above.";
+  setTimeout(()=>{ state.i++; renderQuestion(); }, 700);
+}
+
+function endSprint(){
+  clearInterval(timer);
+  const d = store.read();
+  d.sessions = (d.sessions||0) + 1;
+  d.answered = (d.answered||0) + state.total;
+  d.acc = d.acc || {};
+  Object.keys(state.acc).forEach(s=>{
+    const prev = d.acc[s] || {r:0,t:0};
+    d.acc[s] = { r: prev.r + state.acc[s].r, t: prev.t + state.acc[s].t };
+  });
+  const today = new Date().toDateString();
+  if(d.lastDay !== today){
+    const y = new Date(Date.now()-86400000).toDateString();
+    d.streak = d.lastDay === y ? (d.streak||0)+1 : 1;
+    d.lastDay = today;
+  }
+  store.write(d);
+
+  $("drill").hidden = true; $("done").hidden = false;
+  const pct = state.total ? Math.round(state.right/state.total*100) : 0;
+  $("score").textContent = state.right + " / " + state.total;
+  $("scoreline").textContent = pct + "% in " + Math.round((DURATION - Math.max(state.left,0))/60) + " minutes";
+  const bd = $("breakdown"); bd.innerHTML = "";
+  Object.keys(state.acc).forEach(s=>{
+    const a = state.acc[s];
+    const row = document.createElement("div");
+    row.className = "stat";
+    row.innerHTML = "<span>"+s+"</span><span>"+a.r+" / "+a.t+"</span>";
+    bd.appendChild(row);
+  });
+  loadStats();
+}
+
+$("start").onclick = startSprint;
+$("again").onclick = ()=>{ $("done").hidden = true; startSprint(); };
+$("home2").onclick = ()=>{ $("done").hidden = true; $("home").hidden = false; loadStats(); };
+$("reset").onclick = ()=>{ store.write({}); loadStats(); };
+
+loadStats();
+
+// capture hook, used by the demo rig
+const demo = new URLSearchParams(location.search).get("demo");
+if(demo === "question"){ startSprint(); clearInterval(timer); $("clock").textContent = "04:12"; }
+else if(demo === "score"){
+  state = { qs: BANK.slice(), i:0, right:0, total:0, left:40, acc:{} };
+  const per = {};
+  BANK.forEach(q=>{ per[q.s] = per[q.s] || {r:0,t:0}; per[q.s].t++; per[q.s].r++; });
+  state.acc = per;
+  state.total = BANK.length; state.right = BANK.length - 1;
+  if(per[SECTIONS[0]]) per[SECTIONS[0]].r = Math.max(0, per[SECTIONS[0]].r - 1);
+  endSprint();
+  $("drill").hidden = true; $("home").hidden = true; $("done").hidden = false;
+}
+</script>
+</body>
+</html>

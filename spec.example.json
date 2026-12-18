@@ -1,0 +1,15 @@
+{
+  "title": "Forest Mains Botany Sprint",
+  "subtitle": "Timed drill across the optional syllabus",
+  "minutes": 5,
+  "sections": ["Morphology", "Physiology", "Ecology"],
+  "footer": "Example spec. Replace the questions with your own.",
+  "questions": [
+    {"s":"Morphology","q":"A racemose inflorescence has its oldest flower at the:","o":["Base","Tip","Middle","Absent"],"a":0},
+    {"s":"Morphology","q":"Palmate venation is characteristic of:","o":["Monocots","Dicots","Ferns","Algae"],"a":1},
+    {"s":"Physiology","q":"Photosynthesis in C4 plants first fixes CO2 into:","o":["RuBP","PEP","OAA","Malate"],"a":1},
+    {"s":"Physiology","q":"The primary pigment in light absorption is:","o":["Chlorophyll a","Carotene","Xanthophyll","Anthocyanin"],"a":0},
+    {"s":"Ecology","q":"A food chain always begins with:","o":["Herbivore","Producer","Decomposer","Carnivore"],"a":1},
+    {"s":"Ecology","q":"Ecological succession on bare rock is called:","o":["Hydrarch","Lithosere","Psammosere","Halosere"],"a":1}
+  ]
+}
